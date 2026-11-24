@@ -10,17 +10,22 @@
 
 - name: Setting defaults (2/2)
   ansible.builtin.set_fact:
-    nginx_client_max_body_size: "{{ nginx_client_max_body_size | default(php_fpm_upload_limit | default(false)) }}"
     create_or_remove: "{{ 'Remove' if (state == 'absent') else 'Create' }}"
     file_state_directory: "{{ 'absent' if (state == 'absent') else 'directory' }}"
     zfs_state_dataset: "{{ 'absent' if (state == 'absent') else 'present' }}"
+
+- name: Setting defaults (3/3)
+  ansible.builtin.set_fact:
+    nginx_client_max_body_size: "{{ php_fpm_upload_limit }}"
+  when:
+    - nginx_client_max_body_size is not defined
+    - php_fpm_upload_limit is defined
 
 - name: Setting nginx_include_other defaults
   ansible.builtin.set_fact:
     nginx_include_other: "True"
   when: nginx_include_other_template is defined and nginx_include_other_template
 
-# - debug: var=nginx_client_max_body_size
 
 # Ensure default owner / group / mode (creating user fails without this)
 - name: "{{ create_or_remove }} directory /srv/www/{{ site }}" # noqa: name[template]
@@ -122,7 +127,7 @@
     state: directory
     group: "{{ group }}"
     mode: "750"
-  when: state!='absent' and nginx_client_max_body_size
+  when: state!='absent' and nginx_client_max_body_size is defined
 
 - name: Creating /srv/www/{{ site }}/tmp/nginx # noqa: name[template]
   ansible.builtin.file:
@@ -131,7 +136,7 @@
     owner: www-data
     group: www-data
     mode: "770"
-  when: state!='absent' and nginx_client_max_body_size
+  when: state!='absent' and nginx_client_max_body_size is defined
 
 - name: Creating /srv/www/{{ site }}/tmp/php # noqa: name[template]
   ansible.builtin.file:
@@ -212,7 +217,7 @@
   ansible.builtin.shell: ls /etc/php/*/fpm/pool.d/{{ site }}.conf|cut -d/ -f4|grep -v {{ php_version }}
   register: cmd_ls_pool
   changed_when: false
-  failed_when: cmd_ls_pool.stdout
+  failed_when: cmd_ls_pool.stdout | length > 0
   when: state!='absent' and php_version is defined
 
 - name: Create /etc/php/{{ php_version }}/fpm/pool.d/{{ site }}.conf # noqa: name[template]
