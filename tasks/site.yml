@@ -265,7 +265,7 @@
     path: /etc/aliases
     regexp: "^{{ group }}: "
     line: "{{ group }}: /dev/null"
-  notify: newaliases
+  notify: Newaliases
   when: typo3_bin is defined
 
 # https://docs.typo3.org/c/typo3/cms-scheduler/main/en-us//Installation/CronJob/Index.html
